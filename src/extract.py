@@ -1,12 +1,16 @@
 #Extració de les dades de Zammad
 import os
 import requests
+import pandas as pd
+from dotenv import load_dotenv
 
 # ---------------------------
 #Verificació i connexió a la apliació desde TOKEN
 # ---------------------------
-ZAMMAD_URL = "http://10.10.0.34:8001/api/v1"
+load_dotenv()
+
 ZAMMAD_TOKEN = os.getenv("ZAMMAD_TOKEN")
+ZAMMAD_URL = os.getenv("ZAMMAD_URL") 
 
 HEADERS = {
     "Authorization": f"Token token={ZAMMAD_TOKEN}",
