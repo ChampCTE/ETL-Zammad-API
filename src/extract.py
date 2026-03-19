@@ -5,7 +5,7 @@ import requests
 # ---------------------------
 #Verificació i connexió a la apliació desde TOKEN
 # ---------------------------
-ZAMMAD_URL = "http://{domain}/api/v1"
+ZAMMAD_URL = "http://10.10.0.34:8001/api/v1"
 ZAMMAD_TOKEN = os.getenv("ZAMMAD_TOKEN")
 
 HEADERS = {

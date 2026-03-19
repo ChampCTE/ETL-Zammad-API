@@ -35,6 +35,14 @@ df_tickets["state_name"] = df_tickets["state_id"].map(status)
 # CARREGA A BBDD
 # ---------------------------
 os.makedirs('data', exist_ok=True)
-db_path = os.path.join('data', 'etl_dromos_zammad.db')
+db_path = os.path.join('data', 'etl.db')
 
-load_all(df_tickets, df_time, db_path=db_path, type_map=type_map)
+load_all(
+    df_tickets=df_tickets,
+    df_time=df_time,
+    users_map=users,        # ya es {id: name}
+    org_map=organizations,   # ya es {id: name}
+    state_map=status,        # ya es {id: name}
+    type_map=type_map,       # opcional, puede ser {}
+    db_path=db_path
+)

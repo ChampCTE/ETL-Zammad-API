@@ -27,10 +27,10 @@ def transform_time_entries(time_entries, users_map):
     df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
 
     # Usuaris
-    df["user_name"] = df["created_by_id"].map(users_map)
+    # df["user_name"] = df["created_by_id"].map(users_map)
 
     # Temps = 1 unidad = 15 minutos = 0.25 horas
-    df["time_hours"] = df["time_unit"] * 0.25
+    # df["time_hours"] = df["time_unit"] * 0.25
 
     # Neteja rápida
     df = df.sort_values("created_at")

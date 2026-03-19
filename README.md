@@ -43,22 +43,25 @@ psycopg2-binary # solo para PostgreSQL
 1. Clonar el repositorio:
 
 
-git clone <repo_url>
-cd <repo_name>
+```git clone https://github.com/ChampCTE/ETL-Zammad-API.git```
+
+```cd ETL-Azmmad-API```
 
 
 2. Crear un entorno virtual (opcional):
 
 
-python -m venv venv
-source venv/bin/activate # Linux/macOS
-venv\Scripts\activate # Windows
+```python -m venv venv```
+
+```source venv/bin/activate``` # Linux/macOS
+
+```venv\Scripts\activate``` # Windows
 
 
 3. Instalar dependencias:
 
 
-pip install -r requirements.txt
+```pip install -r requirements.txt```
 
 
 ## Configuración
@@ -66,8 +69,9 @@ pip install -r requirements.txt
 1. Definir la URL de Zammad y el token de API como variable de entorno:
 
 
-export ZAMMAD_TOKEN="tu_token_api" # Linux/macOS
-set ZAMMAD_TOKEN="tu_token_api" # Windows
+```export ZAMMAD_TOKEN="tu_token_api"``` # Linux/macOS
+
+```set ZAMMAD_TOKEN="tu_token_api"``` # Windows
 
 
 2. Editar `main.py` si deseas cambiar la ruta de la base de datos SQLite o los parámetros de PostgreSQL.
@@ -77,7 +81,7 @@ set ZAMMAD_TOKEN="tu_token_api" # Windows
 Ejecutar el ETL completo:
 
 
-python main.py
+```python src/main.py```
 
 
 Esto realizará:
