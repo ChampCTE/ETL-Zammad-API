@@ -29,13 +29,19 @@ Componentes:
 Crear un archivo .env basado en .env.example:
 
 ZAMMAD_TOKEN=your_token
+
 ZAMMAD_URL=your_url
 
 DB_TYPE=postgres
+
 DB_HOST=your_host
+
 DB_PORT=5432
+
 DB_NAME=your_db
+
 DB_USER=your_user
+
 DB_PASSWORD=your_password
 
 ## Instalación de dependencias
@@ -82,6 +88,7 @@ Cèlia Trullà
 Este proyecto se originó en el contexto de prácticas profesionales en entorno empresarial, como parte de un proceso de integración y tratamiento de datos.
 
 GitHub: https://github.com/ChampCTE
+
 Contacto: celia.trulla@gmail.com
 
 ### Licencia
@@ -92,5 +99,5 @@ Para cualquier duda o solicitud de uso, contactar con:
 celia.trulla@gmail.com
 
 ## Mejoras futuras
-- Dockerización del proyecto
-- Orquestación con herramientas como Airflow
+- Actualmente ejecutado mediante scheduler local (Windows Task Scheduler).
+- Preparado para futura orquestación con Airflow o Docker.
