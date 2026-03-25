@@ -1,120 +1,96 @@
-# ETL Zammad API
+# ETL Zammad → PostgreSQL
 
-Este repositorio contiene un **ETL (Extract, Transform, Load)** para extraer información de Zammad, transformar los datos y cargarlos en bases de datos **SQLite** (entorno de pruebas) o **PostgreSQL** (entorno productivo).
-
-## Tabla de Contenidos
-
-- [Descripción](#descripción)  
-- [Requisitos](#requisitos)  
-- [Instalación](#instalación)  
-- [Configuración](#configuración)  
-- [Uso](#uso)  
-- [Estructura del ETL](#estructura-del-etl)  
-- [Conexión con Bases de Datos](#conexión-con-bases-de-datos)  
-- [Notas](#notas)  
+**Pipeline ETL** desarrollado en **Python** para extraer datos desde la API de **Zammad**, transformarlos y cargarlos en una base de datos **PostgreSQL** para análisis y reporting.
 
 ## Descripción
 
-Este ETL permite:
+Este proyecto implementa un flujo ETL completo:
 
-1. **Extracción** de tickets, usuarios, organizaciones, estados, artículos y entradas de tiempo desde la API de Zammad.  
-2. **Transformación** de datos:  
-   - Conversión de unidades de tiempo (1 unidad = 15 minutos).  
-   - Mapeo de IDs de usuarios y organizaciones a nombres legibles.  
-   - Generación de resúmenes de actividad por ticket (pivot dinámico).  
-3. **Carga** en SQLite (para pruebas) o PostgreSQL (producción).  
+1. **Extracción**: Obtención de datos desde la API de Zammad (tickets, usuarios, organizaciones, estados, time entries)
+2. **Transformación**: Limpieza, normalización y enriquecimiento de datos.
+3. **Load**: Carga incremental en PostgreSQL con estructura relacional optimizada para análisis
 
-## Requisitos
+## Arquitectura
 
-- **Python >= 3.10**  
-- Paquetes Python:
+Zammad API → Extract → Transform → PostgreSQL
 
-
-pandas
-requests
-psycopg2-binary # solo para PostgreSQL
-
-
-- Acceso a la API de Zammad con **Token API**.  
-- Entorno de pruebas con SQLite o entorno productivo con PostgreSQL.  
-
-## Instalación
-
-1. Clonar el repositorio:
-
-
-```git clone https://github.com/ChampCTE/ETL-Zammad-API.git```
-
-```cd ETL-Azmmad-API```
-
-
-2. Crear un entorno virtual (opcional):
-
-
-```python -m venv venv```
-
-```source venv/bin/activate``` # Linux/macOS
-
-```venv\Scripts\activate``` # Windows
-
-
-3. Instalar dependencias:
-
-
-```pip install -r requirements.txt```
-
+Componentes:
+- main.py → Orquestador del ETL
+- extract.py → Extracción de datos desde API (con paginación)
+- transform.py → Limpieza y transformación de datos
+- load_sqlite.py → Carga para SQLite (creación de tablas y upserts)
+- db.py → Conexión de la Base de Datos
+- load_postgres.py → Carga en PostgreSQL (creación de tablas y upserts)
 
 ## Configuración
 
-1. Definir la URL de Zammad y el token de API como variable de entorno:
+# Variables de entorno
 
+Crear un archivo .env basado en .env.example:
 
-```export ZAMMAD_TOKEN="tu_token_api"``` # Linux/macOS
+ZAMMAD_TOKEN=your_token
+ZAMMAD_URL=your_url
 
-```set ZAMMAD_TOKEN="tu_token_api"``` # Windows
+DB_TYPE=postgres
+DB_HOST=your_host
+DB_PORT=5432
+DB_NAME=your_db
+DB_USER=your_user
+DB_PASSWORD=your_password
 
+## Instalación de dependencias
 
-2. Editar `main.py` si deseas cambiar la ruta de la base de datos SQLite o los parámetros de PostgreSQL.
+``` pip install -r requirements.txt ```
 
-## Uso
+Dependencias principales:
 
-Ejecutar el ETL completo:
+pandas
+requests
+psycopg2
+python-dotenv
 
+## Ejecución
+ 
+``` python main.py ```
 
-```python src/main.py```
+El proceso realiza:
 
+1. Extracción de datos desde Zammad
+2. Transformación y limpieza
+3. Creación de tablas si no existen
+4. Inserción o actualización de datos (upsert)
+5. Generación de tabla agregada (ticket_summary)
 
-Esto realizará:
+## Características clave
 
-- Extracción de datos desde la API de Zammad  
-- Transformación y limpieza de datos  
-- Carga en la base de datos local (`data/etl_dromos_zammad.db`) o PostgreSQL si se configura  
-
-## Estructura del ETL
-
-- **main.py**: Orquestador del flujo ETL  
-- **extract.py**: Funciones para extraer datos paginados desde Zammad  
-- **transform.py**: Transformaciones de datos, principalmente entradas de tiempo  
-- **load_sqlite.py**: Funciones para crear tablas y cargar datos en SQLite  
-- **load_postgres.py**: Funciones para cargar datos en PostgreSQL (sin testeo completo)  
-
-## Conexión con Bases de Datos
-
-### SQLite (Pruebas)
-
-- Base de datos en `data/etl_dromos_zammad.db`  
-- Tablas: `tickets`, `time_entries`, `ticket_summary`  
-- Compatible con cargas incrementales (upsert)  
-
-### PostgreSQL (Producción)
-
-- Se requiere `conn_params` con host, puerto, usuario, contraseña y nombre de base de datos  
-- Tablas: `tickets`, `time_entries`, `ticket_activity_summary`, `ticket_summary`  
-- Maneja pivot dinámico por tipo de actividad y cargas incrementales  
+- Paginación automática en API
+- Transformación de unidades de tiempo (15 minutos a horas)
+- Upserts con ON CONFLICT
+- Normalización relacional
+- Preparado para análisis BI
 
 ## Notas
 
-- Todas las fechas se convierten a formato `YYYY-MM-DD HH:MM:SS`  
-- La columna `time_unit` se transforma a `time_h_m` para lectura fácil (ej.: `1h 15m`)  
-- La carga a PostgreSQL aún **no ha sido testeada** en producción  
-- Repositorio preparado para entornos de pruebas; datos sensibles eliminados
+- El archivo .env no se incluye en el repositorio por seguridad
+- Es necesario tener acceso a la API de Zammad
+- PostgreSQL debe estar disponible antes de ejecutar el script
+
+## Autor
+
+Cèlia Trullà
+
+Este proyecto se originó en el contexto de prácticas profesionales en entorno empresarial, como parte de un proceso de integración y tratamiento de datos.
+
+GitHub: https://github.com/ChampCTE
+Contacto: celia.trulla@gmail.com
+
+### Licencia
+
+Este proyecto está destinado exclusivamente a uso interno o educativo. No se permite su uso con fines comerciales.
+
+Para cualquier duda o solicitud de uso, contactar con:
+celia.trulla@gmail.com
+
+## Mejoras futuras
+- Dockerización del proyecto
+- Orquestación con herramientas como Airflow
