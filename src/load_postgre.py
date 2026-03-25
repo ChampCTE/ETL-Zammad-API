@@ -10,7 +10,9 @@ from dotenv import load_dotenv
 def to_str_datetime(df, columns):
     for col in columns:
         if col in df.columns:
-            df[col] = pd.to_datetime(df[col], errors="coerce").dt.strftime("%Y-%m-%d %H:%M:%S")
+            df[col] = pd.to_datetime(df[col], errors="coerce")
+            df[col] = df[col].astype(object)
+            df[col] = df[col].where(pd.notnull(df[col]), None)
     return df
 
 def clean_column(name):
@@ -30,54 +32,54 @@ def create_tables(conn):
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY,
+        id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS organizations (
-        id INTEGER PRIMARY KEY,
+        id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS ticket_states (
-        id INTEGER PRIMARY KEY,
+        id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS time_entry_types (
-        id INTEGER PRIMARY KEY,
+        id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS tickets (
-        id INTEGER PRIMARY KEY,
+        id BIGINT PRIMARY KEY,
         number TEXT,
         title TEXT,
-        customer_id INTEGER REFERENCES users(id),
-        organization_id INTEGER REFERENCES organizations(id),
-        owner_id INTEGER REFERENCES users(id),
+        customer_id BIGINT REFERENCES users(id),
+        organization_id BIGINT REFERENCES organizations(id),
+        owner_id BIGINT REFERENCES users(id),
         time_h_m TEXT,
         created_at TIMESTAMP,
         close_at TIMESTAMP,
-        state_id INTEGER REFERENCES ticket_states(id)
+        state_id BIGINT REFERENCES ticket_states(id)
     );
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS time_entries (
-        id INTEGER PRIMARY KEY,
-        ticket_id INTEGER REFERENCES tickets(id),
-        ticket_article_id INTEGER,
-        type_id INTEGER REFERENCES time_entry_types(id),
-        created_by_id INTEGER REFERENCES users(id),
+        id BIGINT PRIMARY KEY,
+        ticket_id BIGINT REFERENCES tickets(id),
+        ticket_article_id BIGINT,
+        type_id BIGINT REFERENCES time_entry_types(id),
+        created_by_id BIGINT REFERENCES users(id),
         created_at TIMESTAMP,
         time_unit FLOAT,
         time_h_m TEXT
@@ -86,7 +88,7 @@ def create_tables(conn):
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS ticket_summary (
-        ticket_id INTEGER PRIMARY KEY REFERENCES tickets(id),
+        ticket_id BIGINT PRIMARY KEY REFERENCES tickets(id),
         number TEXT,
         title TEXT,
         customer_name TEXT,
@@ -94,6 +96,29 @@ def create_tables(conn):
         owner_name TEXT,
         state_name TEXT,
         total_time TEXT
+    );
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS ticket_event_history (
+        id BIGINT PRIMARY KEY,
+        ticket_id BIGINT REFERENCES tickets(id),
+        event_type_id BIGINT,
+        event_time TIMESTAMP,
+        next_event_time TIMESTAMP,
+        duration_minutes FLOAT
+     );
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS ticket_state_history (
+    id SERIAL PRIMARY KEY,
+    ticket_id BIGINT REFERENCES tickets(id),
+    state_id TEXT,
+    start_time TIMESTAMP,
+    end_time TIMESTAMP,
+    duration_minutes FLOAT,
+    duration_h_m TEXT
     );
     """)
 
@@ -116,15 +141,31 @@ def upsert_dim(conn, table, data_map):
 # Actualizació TIKCETS
 # ---------------------------
 def upsert_tickets(conn, df):
-    df = to_str_datetime(df, ["created_at","close_at"])
+    df = to_str_datetime(df, ["created_at", "close_at"]) 
 
     df["time_h_m"] = (
         pd.to_numeric(df.get("time_unit", 0), errors="coerce").fillna(0) * 0.25
     ).apply(lambda x: f"{int(x)}h {int((x-int(x))*60)}m")
 
+    id_cols = ["id", "customer_id", "organization_id", "owner_id", "state_id"]
+
+    for col in id_cols:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+            df[col] = df[col].astype("Int64")  # permite NULLs
+            df[col] = df[col].where(pd.notnull(df[col]), None)
+
     cursor = conn.cursor()
 
     for _, row in df.iterrows():
+        values = tuple(
+                    None if pd.isna(v) else v
+                    for v in row[[
+                        "id","number","title","customer_id","organization_id",
+                        "owner_id","time_h_m","created_at","close_at","state_id"
+                    ]]
+                )
+
         cursor.execute("""
             INSERT INTO tickets (
                 id, number, title, customer_id, organization_id,
@@ -141,10 +182,7 @@ def upsert_tickets(conn, df):
                 created_at=EXCLUDED.created_at,
                 close_at=EXCLUDED.close_at,
                 state_id=EXCLUDED.state_id
-        """, tuple(row[[
-            "id","number","title","customer_id","organization_id",
-            "owner_id","time_h_m","created_at","close_at","state_id"
-        ]]))
+        """, values)
 
     conn.commit()
 
@@ -158,9 +196,26 @@ def upsert_time_entries(conn, df_time):
         pd.to_numeric(df_time.get("time_unit", 0), errors="coerce").fillna(0) * 0.25
     ).apply(lambda x: f"{int(x)}h {int((x-int(x))*60)}m")
 
+    id_cols = ["id","ticket_id","ticket_article_id","type_id","created_by_id"]
+
+    for col in id_cols:
+        if col in df_time.columns:
+            df_time[col] = pd.to_numeric(df_time[col], errors="coerce")
+            df_time[col] = df_time[col].astype("Int64")
+            df_time[col] = df_time[col].where(pd.notnull(df_time[col]), None)
+
     cursor = conn.cursor()
 
     for _, row in df_time.iterrows():
+
+        values = tuple(
+            None if pd.isna(v) else v
+            for v in row[[
+                "id","ticket_id","ticket_article_id","type_id",
+                "created_by_id","created_at","time_unit","time_h_m"
+            ]]
+        )
+
         cursor.execute("""
             INSERT INTO time_entries (
                 id, ticket_id, ticket_article_id, type_id,
@@ -175,10 +230,85 @@ def upsert_time_entries(conn, df_time):
                 created_at=EXCLUDED.created_at,
                 time_unit=EXCLUDED.time_unit,
                 time_h_m=EXCLUDED.time_h_m
-        """, tuple(row[[
-            "id","ticket_id","ticket_article_id","type_id",
-            "created_by_id","created_at","time_unit","time_h_m"
-        ]]))
+        """, values)
+
+    conn.commit()
+
+# ---------------------------
+# Actualización HISTORIAL DE Tipos
+# ---------------------------
+def upsert_ticket_event_history(conn, df_hist):
+
+    df_hist = df_hist.rename(columns={
+        "created_at": "event_time",
+        "next_event": "next_event_time"
+    })
+    
+    df_hist = to_str_datetime(df_hist, ["event_time", "next_event_time"])
+
+    cursor = conn.cursor()
+
+    for _, row in df_hist.iterrows():
+
+        values = tuple(
+            None if pd.isna(v) else v
+            for v in [
+                row["id"],
+                row["ticket_id"],
+                row["type_id"],
+                row["event_time"],
+                row["next_event_time"],
+                row["duration_minutes"],
+                row["duration_h_m"]
+            ]
+        )
+
+        cursor.execute("""
+            INSERT INTO ticket_event_history (
+                id, ticket_id, event_type_id,
+                event_time, next_event_time, duration_minutes, duration_h_m
+            )
+            VALUES (%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT (id) DO UPDATE SET
+                ticket_id=EXCLUDED.ticket_id,
+                event_type_id=EXCLUDED.event_type_id,
+                event_time=EXCLUDED.event_time,
+                next_event_time=EXCLUDED.next_event_time,
+                duration_minutes=EXCLUDED.duration_minutes,
+                duration_h_m=EXCLUDED.duration_h_m
+        """, values)
+
+    conn.commit()
+
+# ---------------------------
+# Actualización HISTORIAL DE Estats
+# ---------------------------
+def upsert_ticket_state_history(conn, df_states):
+
+    df_states = to_str_datetime(df_states, ["start_time", "end_time"])
+
+    cursor = conn.cursor()
+
+    for _, row in df_states.iterrows():
+        values = tuple(
+            None if pd.isna(v) else v
+            for v in [
+                row["ticket_id"],
+                row["state_id"],
+                row["start_time"],
+                row["end_time"],
+                row["duration_minutes"],
+                row["duration_h_m"],
+            ]
+        )
+
+        cursor.execute("""
+            INSERT INTO ticket_state_history (
+                ticket_id, state_id, start_time, end_time,
+                duration_minutes, duration_h_m
+            )
+            VALUES (%s,%s,%s,%s,%s,%s)
+        """, values)
 
     conn.commit()
 
@@ -199,17 +329,35 @@ def upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_ma
     df_tickets["organization_name"] = df_tickets["organization_id"].map(org_map)
     df_tickets["state_name"] = df_tickets["state_id"].map(state_map)
 
-    df_final = df_total.merge(
-        df_tickets[["id","number","title","customer_name","organization_name","owner_name","state_name"]],
-        left_on="ticket_id",
-        right_on="id",
+    df_total["total_time"] = (df_total["time_unit"] * 0.25)\
+        .apply(lambda x: f"{int(x)}h {int((x-int(x))*60)}m")
+    
+    df_final = df_tickets.merge(
+        df_total,
+        left_on="id",
+        right_on="ticket_id",
         how="left"
     )
+
+    df_final["total_time"] = df_final["total_time"].fillna("0h 0m")
 
     cursor = conn.cursor()
 
     for _, row in df_final.iterrows():
-        cursor.execute("""
+        values = tuple(
+    None if pd.isna(v) else v
+    for v in [
+            row["id"],
+            row["number"],
+            row["title"],
+            row["customer_name"],
+            row["organization_name"],
+            row["owner_name"],
+            row["state_name"],
+            row["total_time"]
+        ]
+        )
+        cursor.execute(""" 
             INSERT INTO ticket_summary (
                 ticket_id, number, title, customer_name,
                 organization_name, owner_name, state_name, total_time
@@ -223,18 +371,14 @@ def upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_ma
                 owner_name=EXCLUDED.owner_name,
                 state_name=EXCLUDED.state_name,
                 total_time=EXCLUDED.total_time
-        """, (
-            row["ticket_id"], row["number"], row["title"],
-            row["customer_name"], row["organization_name"],
-            row["owner_name"], row["state_name"], row["total_time"]
-        ))
+        """, values)
 
     conn.commit()
 
 # ---------------------------
 # CARREGA FINAL DE LES DADES
 # ---------------------------
-def load_all_postgres(df_tickets, df_time, users_map, org_map, state_map, type_map, conn_params):
+def load_all_postgres(df_tickets, df_time, df_history, df_state, users_map, org_map, state_map, type_map, conn_params):
     conn = psycopg2.connect(**conn_params)
 
     # 1. Creació de taules
@@ -249,6 +393,8 @@ def load_all_postgres(df_tickets, df_time, users_map, org_map, state_map, type_m
     # 3. Incremnetals
     upsert_tickets(conn, df_tickets)
     upsert_time_entries(conn, df_time)
+    upsert_ticket_event_history(conn, df_history)
+    upsert_ticket_state_history(conn, df_state)
 
     # 4. Visualizació BI
     upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_map, state_map)

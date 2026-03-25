@@ -3,11 +3,10 @@ import pandas as pd
 import os
 import logging
 
-from extract import get_tickets, get_users, get_organizations, get_status,get_time_accountings, get_time_accounting_types
-from transform import transform_time_entries
+from extract import get_tickets, get_users, get_organizations, get_status,get_time_accountings, get_time_accounting_types, get_ticket_articles
+from transform import transform_time_entries, transform_ticket_history_from_articles, transform_ticket_state_history
 from load_postgre import load_all_postgres
 from dotenv import load_dotenv
-
 
 def main():
     load_dotenv()
@@ -21,6 +20,7 @@ def main():
     status = get_status()
     time_entries = get_time_accountings()
     type_map = get_time_accounting_types()
+    articles = get_ticket_articles()
 
     # ---------------------------
     # TRANSFORMACIÓ
@@ -37,6 +37,13 @@ def main():
     df_tickets["owner_name"] = df_tickets["owner_id"].map(users)
     df_tickets["state_name"] = df_tickets["state_id"].map(status)
 
+    df_event_history = transform_ticket_history_from_articles(articles)
+    df_state_history = transform_ticket_state_history(df_tickets)
+
+    #Amb limitacións per evitar problemes.
+    df_event_history = df_event_history.head(100)
+    df_state_history = df_state_history.head(100)
+
     # ---------------------------
     # CONNEXIÓ
     # ---------------------------
@@ -49,15 +56,16 @@ def main():
     }
 
     load_all_postgres(
-        df_tickets=df_tickets,
-        df_time=df_time,
-        users_map=users,
-        org_map=organizations,
-        state_map=status,
-        type_map=type_map,
-        conn_params=conn_params
+        df_tickets,
+        df_time,
+        df_event_history,
+        df_state_history,
+        users,
+        organizations,
+        status,
+        type_map,
+        conn_params
     )
-
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)

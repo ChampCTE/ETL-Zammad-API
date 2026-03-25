@@ -26,7 +26,7 @@ def fetch_paginated(endpoint):
 
     while True:
         response = requests.get(
-            f"{ZAMMAD_URL}/{endpoint}?page={page}",
+            url = f"{ZAMMAD_URL}/{endpoint}?page={page}&per_page=100&sort_by=created_at&order=desc",
             headers=HEADERS
         )
 

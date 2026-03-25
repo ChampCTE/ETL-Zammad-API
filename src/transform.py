@@ -26,13 +26,87 @@ def transform_time_entries(time_entries, users_map):
     # Dates
     df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
 
-    # Usuaris
-    # df["user_name"] = df["created_by_id"].map(users_map)
-
-    # Temps = 1 unidad = 15 minutos = 0.25 horas
-    # df["time_hours"] = df["time_unit"] * 0.25
-
     # Neteja rápida
     df = df.sort_values("created_at")
 
     return df
+
+# ---------------------------
+# Transformació historia tipus
+# ---------------------------
+def transform_ticket_history_from_articles(articles):
+    df = pd.DataFrame(articles)
+
+    cols = [
+        "id",
+        "ticket_id",
+        "created_at",
+        "type_id"
+    ]
+
+    df = df[cols]
+
+    df["ticket_id"] = pd.to_numeric(df["ticket_id"], errors="coerce")
+    df["type_id"] = pd.to_numeric(df["type_id"], errors="coerce")
+
+    df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
+
+    df = df.sort_values(["ticket_id", "created_at"])
+
+    df["next_event"] = df.groupby("ticket_id")["created_at"].shift(-1)
+
+    df["duration_minutes"] = (
+        df["next_event"] - df["created_at"]
+    ).dt.total_seconds() / 60
+
+    df["duration_h_m"] = df["duration_minutes"].apply(
+    lambda x: None if pd.isna(x) else f"{int(x//60)}h {int(x%60)}m"
+    )
+
+    df = df.where(pd.notnull(df), None)
+
+    return df
+
+# ---------------------------
+# Transformació d'estats
+# ---------------------------
+def transform_ticket_state_history(df_tickets):
+
+    df = df_tickets.copy()
+
+    df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
+    df["close_at"] = pd.to_datetime(df["close_at"], errors="coerce")
+
+    rows = []
+
+    for _, row in df.iterrows():
+
+        # 🟢 Obert
+        rows.append({
+            "ticket_id": row["id"],
+            "state_id": row["state_id"],
+            "start_time": row["created_at"],
+            "end_time": row["close_at"]
+        })
+
+        # 🔴 Tancat
+        if pd.notna(row["close_at"]):
+            rows.append({
+                "ticket_id": row["id"],
+                "state_id": "closed",
+                "start_time": row["close_at"],
+                "end_time": None
+            })
+
+    df_states = pd.DataFrame(rows)
+
+    # duración
+    df_states["duration_minutes"] = (
+        df_states["end_time"] - df_states["start_time"]
+    ).dt.total_seconds() / 60
+
+    df_states["duration_h_m"] = df_states["duration_minutes"].apply(
+        lambda x: None if pd.isna(x) else f"{int(x//60)}h {int(x%60)}m"
+    )
+
+    return df_states
