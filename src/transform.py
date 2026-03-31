@@ -32,25 +32,65 @@ def transform_time_entries(time_entries, users_map):
     return df
 
 # ---------------------------
-# Transformació historia tipus
+# Transformació de l'historial real de canvis d'estat
 # ---------------------------
-def transform_ticket_history_from_articles(articles):
-    df = pd.DataFrame(articles)
+def transform_ticket_state_history(all_history):
+    rows = []
 
-    cols = [
-        "id",
-        "ticket_id",
-        "created_at",
-        "type_id"
-    ]
+    for entry in all_history:
+        if entry.get("attribute") != "state":  # camp real és 'attribute', no 'history_attribute'
+            continue
+        rows.append({
+            "ticket_id":  entry["ticket_id"],
+            "state_id":   entry.get("id_to"),        # camp real és 'id_to', no 'history_relation_id'
+            "state_name": entry.get("value_to"),
+            "start_time": pd.to_datetime(entry.get("created_at"), errors="coerce"),
+        })
 
-    df = df[cols]
+    if not rows:
+        return pd.DataFrame(columns=[
+            "ticket_id", "state_id", "state_name",
+            "start_time", "end_time", "duration_minutes", "duration_h_m"
+        ])
 
-    df["ticket_id"] = pd.to_numeric(df["ticket_id"], errors="coerce")
-    df["type_id"] = pd.to_numeric(df["type_id"], errors="coerce")
+    df = pd.DataFrame(rows)
+    df = df.drop_duplicates(subset=["ticket_id", "state_id", "start_time"])  # evita duplicats
+    df = df.sort_values(["ticket_id", "start_time"])
 
-    df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
+    # end_time = start_time del següent canvi d'estat del mateix ticket
+    df["end_time"] = df.groupby("ticket_id")["start_time"].shift(-1)
 
+    df["duration_minutes"] = (
+        df["end_time"] - df["start_time"]
+    ).dt.total_seconds() / 60
+
+    df["duration_h_m"] = df["duration_minutes"].apply(
+        lambda x: None if pd.isna(x) else f"{int(x // 60)}h {int(x % 60)}m"
+    )
+
+    return df
+
+# ---------------------------
+# Transformació de tots els events (no només estats)
+# ---------------------------
+def transform_ticket_event_history(all_history):
+    rows = []
+
+    for entry in all_history:
+        rows.append({
+            "id":         entry.get("id"),
+            "ticket_id":  entry["ticket_id"],
+            "type_id":    str(entry.get("type", "")) if entry.get("type") else None,
+            "created_at": pd.to_datetime(entry.get("created_at"), errors="coerce"),
+        })
+
+    if not rows:
+        return pd.DataFrame(columns=[
+            "id", "ticket_id", "type_id",
+            "created_at", "next_event", "duration_minutes", "duration_h_m"
+        ])
+
+    df = pd.DataFrame(rows)
     df = df.sort_values(["ticket_id", "created_at"])
 
     df["next_event"] = df.groupby("ticket_id")["created_at"].shift(-1)
@@ -60,53 +100,8 @@ def transform_ticket_history_from_articles(articles):
     ).dt.total_seconds() / 60
 
     df["duration_h_m"] = df["duration_minutes"].apply(
-    lambda x: None if pd.isna(x) else f"{int(x//60)}h {int(x%60)}m"
+        lambda x: None if pd.isna(x) else f"{int(x // 60)}h {int(x % 60)}m"
     )
 
     df = df.where(pd.notnull(df), None)
-
     return df
-
-# ---------------------------
-# Transformació d'estats
-# ---------------------------
-def transform_ticket_state_history(df_tickets):
-
-    df = df_tickets.copy()
-
-    df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
-    df["close_at"] = pd.to_datetime(df["close_at"], errors="coerce")
-
-    rows = []
-
-    for _, row in df.iterrows():
-
-        # 🟢 Obert
-        rows.append({
-            "ticket_id": row["id"],
-            "state_id": row["state_id"],
-            "start_time": row["created_at"],
-            "end_time": row["close_at"]
-        })
-
-        # 🔴 Tancat
-        if pd.notna(row["close_at"]):
-            rows.append({
-                "ticket_id": row["id"],
-                "state_id": "closed",
-                "start_time": row["close_at"],
-                "end_time": None
-            })
-
-    df_states = pd.DataFrame(rows)
-
-    # duración
-    df_states["duration_minutes"] = (
-        df_states["end_time"] - df_states["start_time"]
-    ).dt.total_seconds() / 60
-
-    df_states["duration_h_m"] = df_states["duration_minutes"].apply(
-        lambda x: None if pd.isna(x) else f"{int(x//60)}h {int(x%60)}m"
-    )
-
-    return df_states

@@ -1,5 +1,6 @@
 #Extració de les dades de Zammad
 import os
+import logging
 import requests
 import pandas as pd
 from dotenv import load_dotenv
@@ -97,3 +98,28 @@ def get_time_accountings():
 def get_time_accounting_types():
     types = fetch_paginated("time_accounting/types")
     return {t["id"]: t["name"] for t in types}
+
+# ---------------------------
+# Extracció de l'historial real de canvis per ticket
+# ---------------------------
+def get_ticket_history(ticket_id):
+    response = requests.get(
+        url=f"{ZAMMAD_URL}/ticket_history/{ticket_id}",
+        headers=HEADERS
+    )
+    if response.status_code != 200:
+        logging.warning(f"No s'ha pogut obtenir historial del ticket {ticket_id}: {response.status_code}")
+        return []
+    data = response.json()
+    return data.get("history", [])  # la clau real és 'history'
+
+
+def get_all_ticket_histories(ticket_ids):
+    all_history = []
+    for ticket_id in ticket_ids:
+        history = get_ticket_history(ticket_id)
+        for entry in history:
+            entry["ticket_id"] = ticket_id  # o_id ja hi és, però ho assegurem
+        all_history.extend(history)
+    logging.info(f"Historial obtingut: {len(all_history)} events de {len(ticket_ids)} tickets")
+    return all_history
