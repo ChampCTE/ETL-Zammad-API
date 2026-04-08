@@ -1,4 +1,4 @@
-# Carrega de la informació per SQLite, entorn de proves.
+ #Loading data into SQLite, testing environment.
 import os
 import sqlite3
 import pandas as pd
@@ -23,7 +23,7 @@ def clean_column(name):
     )
 
 # ---------------------------
-# Creació de les TAULES
+# Creation of Tables
 # ---------------------------
 def create_tables(conn):
     conn.execute("""
@@ -201,7 +201,7 @@ def upsert_tickets(conn, df):
         """, values)
 
 # ---------------------------
-# Entrades de Temps
+# Time Entries
 # ---------------------------
 def upsert_time_entries(conn, df_time):
     df_time = to_str_datetime(df_time, ["created_at"])
@@ -240,7 +240,7 @@ def upsert_time_entries(conn, df_time):
         """, values)
 
 # ---------------------------
-# Històric d'events
+# Ticket Event History
 # ---------------------------
 def upsert_ticket_event_history(conn, df_hist):
     df_hist = df_hist.rename(columns={
@@ -278,7 +278,7 @@ def upsert_ticket_event_history(conn, df_hist):
         """, values)
 
 # ---------------------------
-# Històric d'estats
+# Ticket State History
 # ---------------------------
 def upsert_ticket_state_history(conn, df_states):
     df_states = to_str_datetime(df_states, ["start_time", "end_time"])
@@ -305,7 +305,7 @@ def upsert_ticket_state_history(conn, df_states):
         """, values)
 
 # ---------------------------
-# Temps amb context
+# Fact Ticket Time
 # ---------------------------
 def upsert_fact_ticket_time(conn, df_time, df_tickets):
     df = df_time.merge(
@@ -338,7 +338,7 @@ def upsert_fact_ticket_time(conn, df_time, df_tickets):
         """, values)
 
 # ---------------------------
-# Temps + Estat
+# Fact Ticket Time Enriched
 # ---------------------------
 def upsert_fact_ticket_time_enriched(conn, df_time, df_state, df_tickets):
     df = df_time.merge(
@@ -439,7 +439,7 @@ def upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_ma
         """, values)
 
 # ---------------------------
-# CARREGA FINAL
+# FINAL DATA LOAD
 # ---------------------------
 def load_all(df_tickets, df_time, df_history, df_state, users_map, org_map, state_map, type_map, db_path=None):
     if db_path is None:
@@ -451,7 +451,7 @@ def load_all(df_tickets, df_time, df_history, df_state, users_map, org_map, stat
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
 
-    # 1. Creació de taules
+    # 1. Create tables
     create_tables(conn)
 
     # 2. Dimensions
@@ -460,7 +460,7 @@ def load_all(df_tickets, df_time, df_history, df_state, users_map, org_map, stat
     upsert_dim(conn, "ticket_states", state_map)
     upsert_dim(conn, "time_entry_types", type_map)
 
-    # TRUNCATE equivalent en SQLite
+    # TRUNCATE equivalent in SQLite
     conn.execute("DELETE FROM fact_ticket_time;")
     conn.execute("DELETE FROM fact_ticket_time_enriched;")
     conn.execute("DELETE FROM ticket_state_history;")
@@ -473,7 +473,7 @@ def load_all(df_tickets, df_time, df_history, df_state, users_map, org_map, stat
     upsert_fact_ticket_time(conn, df_time, df_tickets)
     upsert_fact_ticket_time_enriched(conn, df_time, df_state, df_tickets)
 
-    # 4. Taula BI
+    # 4. BI Table
     upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_map, state_map)
 
     conn.commit()

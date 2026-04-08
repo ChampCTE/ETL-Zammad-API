@@ -1,11 +1,11 @@
-#Carrega de la informació per POSTGESQL, entorn final. SIN TESTEAR!
+#Loading of data to POSTGRESQL, final environment.
 import os
 import pandas as pd
 import psycopg2
 from dotenv import load_dotenv
 
 # ---------------------------
-# Utils - Correció de les dates a String per evitar problemes a la BBDD
+# Utils - Correction of dates to String to avoid issues in the DB
 # ---------------------------
 def to_str_datetime(df, columns):
     for col in columns:
@@ -25,33 +25,33 @@ def clean_column(name):
         .replace("-", "_")
     )
 # ---------------------------
-# Creació de les TAULES
+# Creation of tables
 # ---------------------------
 def create_tables(conn):
     cursor = conn.cursor()
 
-    # Usuaris
+    # Users
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS users (
         id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
-    # Empresas
+    # Organizations
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS organizations (
         id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
-    # Estat dels Tickets
+    # Ticket States
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS ticket_states (
         id BIGINT PRIMARY KEY,
         name TEXT
     );
     """)
-    # Tipos d'entradas
+    # Time Entry Types
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS time_entry_types (
         id BIGINT PRIMARY KEY,
@@ -73,7 +73,7 @@ def create_tables(conn):
         state_id BIGINT REFERENCES ticket_states(id)
     );
     """)
-    # Entrdas de Temps
+    # Time Entries
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS time_entries (
         id BIGINT PRIMARY KEY,
@@ -86,7 +86,7 @@ def create_tables(conn):
         time_h_m TEXT
     );
     """)
-    # Resum dels Tickets (Cosum Huma, No optimitzat)
+    # Ticket Summary (Human Consumption, Not Optimized)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS ticket_summary (
         ticket_id BIGINT PRIMARY KEY REFERENCES tickets(id),
@@ -99,7 +99,7 @@ def create_tables(conn):
         total_time TEXT
     );
     """)
-    # Historic d'events dels tickets
+    # Ticket Event History
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS ticket_event_history (
         id BIGINT PRIMARY KEY,
@@ -111,7 +111,7 @@ def create_tables(conn):
         duration_h_m TEXT
     );
     """)
-    # Histocis d'estat dels tickets
+    # Ticket State History
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS ticket_state_history (
         id SERIAL PRIMARY KEY,
@@ -124,7 +124,7 @@ def create_tables(conn):
         duration_h_m TEXT
     );
     """)
-    # Temps amb contexte
+    # Fact Ticket Time
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS fact_ticket_time (
         id SERIAL PRIMARY KEY,
@@ -137,7 +137,7 @@ def create_tables(conn):
         time_unit FLOAT
     );
     """)
-    # Temps + Estat
+    # Fact Ticket Time Enriched
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS fact_ticket_time_enriched (
         id SERIAL PRIMARY KEY,
@@ -215,7 +215,7 @@ def upsert_tickets(conn, df):
     conn.commit()
 
 # ---------------------------
-# Entrades de Temps
+# Time Entries
 # ---------------------------
 def upsert_time_entries(conn, df_time):
     df_time = to_str_datetime(df_time, ["created_at"])
@@ -263,7 +263,7 @@ def upsert_time_entries(conn, df_time):
     conn.commit()
 
 # ---------------------------
-# Históric de Tipus
+# Ticket Event History
 # ---------------------------
 def upsert_ticket_event_history(conn, df_hist):
 
@@ -309,7 +309,7 @@ def upsert_ticket_event_history(conn, df_hist):
     conn.commit()
 
 # ---------------------------
-# Históric d'estats
+# Ticket State History
 # ---------------------------
 def upsert_ticket_state_history(conn, df_states):
 
@@ -341,7 +341,7 @@ def upsert_ticket_state_history(conn, df_states):
     conn.commit()
 
 # ---------------------------
-#  Temps amb contexte
+# Fact Ticket Time
 # ---------------------------
 def upsert_fact_ticket_time(conn, df_time, df_tickets):
 
@@ -379,7 +379,7 @@ def upsert_fact_ticket_time(conn, df_time, df_tickets):
     conn.commit()
 
 # ---------------------------
-# Temps + Estat
+# Fact Ticket Time Enriched
 # ---------------------------
 def upsert_fact_ticket_time_enriched(conn, df_time, df_state, df_tickets):
 
@@ -435,7 +435,7 @@ def upsert_fact_ticket_time_enriched(conn, df_time, df_state, df_tickets):
     conn.commit()
 
 # ---------------------------
-# PUJADA AMB DESGRANATJE COMPLET
+# Ticket Summary (Human Consumption, Not Optimized)
 # ---------------------------
 def upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_map, state_map):
     df_time["type_name"] = df_time["type_id"].map(type_map)
@@ -498,15 +498,15 @@ def upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_ma
     conn.commit()
 
 # ---------------------------
-# CARREGA FINAL DE LES DADES
+# FINAL DATA LOAD
 # ---------------------------
 def load_all_postgres(df_tickets, df_time, df_history, df_state, users_map, org_map, state_map, type_map, conn_params):
     conn = psycopg2.connect(**conn_params)
 
-    # 1. Creació de taules
+    # 1. Create tables
     create_tables(conn)
 
-    # 2. Dimesionat
+    # 2. Dimension
     upsert_dim(conn, "users", users_map)
     upsert_dim(conn, "organizations", org_map)
     upsert_dim(conn, "ticket_states", state_map)
@@ -526,7 +526,7 @@ def load_all_postgres(df_tickets, df_time, df_history, df_state, users_map, org_
     upsert_fact_ticket_time(conn, df_time, df_tickets)
     upsert_fact_ticket_time_enriched(conn, df_time, df_state, df_tickets)
 
-    # 4. Visualizació BI
+    # 4. Visualitzation in BI
     upsert_ticket_summary(conn, df_tickets, df_time, type_map, users_map, org_map, state_map)
 
     conn.close()

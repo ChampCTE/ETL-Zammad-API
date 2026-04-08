@@ -1,8 +1,8 @@
 #!/bin/bash
 
-echo "Iniciant ETL Zammad..."
+echo "Starting Zammad ETL..."
 
 python src/main.py
 
-echo "Primera execució completada. Iniciant cron..."
+echo "First execution completed. Starting cron..."
 cron && tail -f /var/log/cron.log

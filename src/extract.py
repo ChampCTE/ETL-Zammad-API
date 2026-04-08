@@ -1,4 +1,4 @@
-#Extració de les dades de Zammad
+#Extraction of data from Zammad API, including pagination handling and specific endpoints 
 import os
 import logging
 import requests
@@ -6,7 +6,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 # ---------------------------
-#Verificació i connexió a la apliació desde TOKEN
+# Verification and connection to the application using TOKEN
 # ---------------------------
 load_dotenv()
 
@@ -19,7 +19,7 @@ HEADERS = {
 }
 
 # ---------------------------
-#Paginació dels enpoints, ja que Zammad te paginació i no volem perdre informació.
+# Pagination for endpoints, as Zammad has pagination and we don't want to lose information.
 # ---------------------------
 def fetch_paginated(endpoint):
     data_all = []
@@ -32,7 +32,7 @@ def fetch_paginated(endpoint):
         )
 
         if response.status_code != 200:
-            print(f"Error en {endpoint}:", response.status_code, response.text)
+            print(f"Error in {endpoint}:", response.status_code, response.text)
             break
 
         data = response.json()
@@ -45,13 +45,13 @@ def fetch_paginated(endpoint):
 
     return data_all
 # ---------------------------
-#Extracció dels Tickcets
+# Extraction of tickets
 # ---------------------------
 def get_tickets():
     return fetch_paginated("tickets")
 
 # ---------------------------
-#Extracció Usuarios (Agets + Empreses)
+# Extraction of users (Agents + Customers)
 # ---------------------------
 def get_users():
     users = fetch_paginated("users")
@@ -62,7 +62,7 @@ def get_users():
     }
 
 # ---------------------------
-#Extracció Empreses (Nom)
+# Extraction of organizations (Name)
 # ---------------------------
 def get_organizations():
     organizations = fetch_paginated("organizations")
@@ -73,7 +73,7 @@ def get_organizations():
     }
 
 # ---------------------------
-#Extracció dels Estas dels Tickets (Open, Closed, etc...)
+# Extraction of ticket states (Open, Closed, etc...)
 # ---------------------------
 def get_status():
     status = fetch_paginated("ticket_states")
@@ -84,7 +84,7 @@ def get_status():
     }
 
 # ---------------------------
-#Extracció de articles ddels Tickets (Temps, Activitat... etc)
+# Extraction of ticket articles (Time, Activity... etc)
 # ---------------------------
 def get_ticket_articles():
     return fetch_paginated("ticket_articles")
@@ -93,14 +93,14 @@ def get_time_accountings():
     return fetch_paginated("time_accountings")
 
 # ---------------------------
-#Extracció de Activiats
+# Extraction of activities
 # ---------------------------
 def get_time_accounting_types():
     types = fetch_paginated("time_accounting/types")
     return {t["id"]: t["name"] for t in types}
 
 # ---------------------------
-# Extracció de l'historial real de canvis per ticket
+# Extraction of the real change history per ticket
 # ---------------------------
 def get_ticket_history(ticket_id):
     response = requests.get(
@@ -108,10 +108,10 @@ def get_ticket_history(ticket_id):
         headers=HEADERS
     )
     if response.status_code != 200:
-        logging.warning(f"No s'ha pogut obtenir historial del ticket {ticket_id}: {response.status_code}")
+        logging.warning(f"Could not obtain history for ticket {ticket_id}: {response.status_code}")
         return []
     data = response.json()
-    return data.get("history", [])  # la clau real és 'history'
+    return data.get("history", [])  # the key is actually 'history'
 
 
 def get_all_ticket_histories(ticket_ids):
@@ -119,7 +119,7 @@ def get_all_ticket_histories(ticket_ids):
     for ticket_id in ticket_ids:
         history = get_ticket_history(ticket_id)
         for entry in history:
-            entry["ticket_id"] = ticket_id  # o_id ja hi és, però ho assegurem
+            entry["ticket_id"] = ticket_id  # the ticket_id is already there, but we ensure it
         all_history.extend(history)
-    logging.info(f"Historial obtingut: {len(all_history)} events de {len(ticket_ids)} tickets")
+    logging.info(f"History obtained: {len(all_history)} events from {len(ticket_ids)} tickets")
     return all_history

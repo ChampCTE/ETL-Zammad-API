@@ -1,4 +1,4 @@
-# main.py - ETL per Zammad
+# main.py - ETL for ticketing system data
 import pandas as pd
 import os
 import logging
@@ -12,7 +12,7 @@ def main():
     load_dotenv()
 
     # ---------------------------
-    # EXTRACCIÓ
+    # EXTRACTION
     # ---------------------------
     tickets = get_tickets()
     users = get_users()
@@ -24,7 +24,7 @@ def main():
     all_history = get_all_ticket_histories(ticket_ids)
 
     # ---------------------------
-    # TRANSFORMACIÓ
+    # TRANSFORMATION
     # ---------------------------
     df_time = transform_time_entries(time_entries, users)
 
@@ -42,7 +42,7 @@ def main():
     df_state_history = transform_ticket_state_history(all_history)
 
     # ---------------------------
-    # CONNEXIÓ
+    # LOAD
     # ---------------------------
     conn_params = {
         "host": os.getenv("DB_HOST"),
